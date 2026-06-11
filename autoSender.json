@@ -1,0 +1,130 @@
+const RECIPIENTS = [
+  "recipient1@example.com",
+  "recipient2@example.com",
+  "recipient3@example.com"
+];
+
+const URL_PROJECTS = "https://example.com/projects";
+const URL_CONTACT = "mailto:contact@example.com";
+const URL_FEEDBACK = "mailto:feedback@example.com";
+
+const SENDER_NAME = "Відділ клієнтського сервісу";
+
+// Налаштування часу розсилки
+const MAIL_WEEKDAY = ScriptApp.WeekDay.FRIDAY;
+const MAIL_HOUR = 12;   // 0-23
+const MAIL_MINUTE = 7;  // 0-59
+
+/**
+ * Формує та надсилає інформаційний лист отримувачам
+ * з актуальною інформацією про поточні проєкти.
+ */
+function sendNewsletter() {
+  if (!RECIPIENTS || RECIPIENTS.length === 0) {
+    Logger.log("RECIPIENTS порожній. Додайте email'и в RECIPIENTS.");
+    return;
+  }
+
+  const date = new Date();
+  const dateStr = date.toLocaleDateString('uk-UA', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  });
+
+  const subject = `Оновлена інформація по поточних проєктах — ${dateStr}`;
+
+  const htmlBody = `
+    <p>Шановні колеги,</p>
+
+    <p>
+      До вашої уваги щойно оновлена
+      <a href="${URL_PROJECTS}" target="_blank">інформація по всіх поточних проєктах</a>
+      станом на <strong>${dateStr}</strong>.
+    </p>
+
+    <p>
+      У разі помічення будь-яких неточностей, похибок або помилок, будь ласка,
+      повідомте відповідального фахівця або
+      <a href="${URL_CONTACT}" target="_blank">контактну особу</a>.
+    </p>
+
+    <p>
+      Ваші ідеї, побажання та коментарі щодо вдосконалення таблиці можна залишити
+      <a href="${URL_FEEDBACK}" target="_blank">тут</a>.
+    </p>
+  `;
+
+  const plainBody = `Шановні колеги,
+
+До вашої уваги щойно оновлена інформація по всіх поточних проєктах станом на ${dateStr}.
+
+У разі помічення неточностей — повідомте відповідальну особу (${URL_CONTACT}).
+
+Ваші ідеї та коментарі — ${URL_FEEDBACK}
+`;
+
+  const to = RECIPIENTS[0];
+  const bcc = RECIPIENTS.slice(1).join(',');
+
+  MailApp.sendEmail({
+    to: to,
+    bcc: bcc || undefined,
+    subject: subject,
+    body: plainBody,
+    htmlBody: htmlBody,
+    name: SENDER_NAME
+  });
+
+  Logger.log("Розсилка відправлена: %s (bcc: %s)", to, bcc);
+}
+
+/**
+ * Створює щотижневий тригер для автоматичного запуску
+ * функції надсилання розсилки у визначений день та час.
+ */
+function createWeeklyTrigger() {
+  deleteTriggersForFunction('sendNewsletter');
+
+  ScriptApp.newTrigger('sendNewsletter')
+    .timeBased()
+    .onWeekDay(MAIL_WEEKDAY)
+    .atHour(MAIL_HOUR)
+    .nearMinute(MAIL_MINUTE)
+    .create();
+
+  Logger.log(
+    'Тригер створено: день=%s, %02d:%02d, часова зона=%s',
+    MAIL_WEEKDAY,
+    MAIL_HOUR,
+    MAIL_MINUTE,
+    Session.getScriptTimeZone()
+  );
+}
+
+/**
+ * Видаляє всі тригери, прив’язані до вказаної функції.
+ * @param {string} functionName Назва функції, тригери якої потрібно видалити.
+ */
+function deleteTriggersForFunction(functionName) {
+  const all = ScriptApp.getProjectTriggers();
+
+  all.forEach(function(t) {
+    if (t.getHandlerFunction() === functionName) {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+}
+
+/**
+ * Видаляє всі наявні тригери поточного проєкту.
+ */
+function deleteAllTriggers() {
+  const all = ScriptApp.getProjectTriggers();
+
+  all.forEach(function(t) {
+    ScriptApp.deleteTrigger(t);
+  });
+
+  Logger.log("Видалено всі тригери");
+}
